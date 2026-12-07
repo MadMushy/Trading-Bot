@@ -2,6 +2,7 @@ import unittest
 from decimal import Decimal
 from trading_engine import evaluate_strategy
 from unittest.mock import patch, MagicMock
+from alpaca.common.exceptions import APIError
 
 class TestTradingEngine(unittest.TestCase):
     @patch("trading_engine.evaluate_position")
@@ -56,3 +57,53 @@ class TestTradingEngine(unittest.TestCase):
                 self.assertEqual(new_dict["current_qty"], current_qty)
                 self.assertEqual(new_dict["action"], action)
                 self.assertEqual(new_dict["action_qty"], action_qty)
+
+    @patch("trading_engine.evaluate_position")
+    def test_evaluate_strategy_invalid_signl(self, mock_evaluate_position):
+
+        with self.assertRaises(ValueError):
+            evaluate_strategy(
+                symbol="SPY",
+                signal="INVALID",
+                previous_state="OUT",
+                previous_target_qty=0,
+                capital=10000,
+                allocation=.95,
+                share_price=500
+            )
+
+        mock_evaluate_position.assert_not_called()
+
+    @patch("trading_engine.evaluate_position")
+    def test_evaluate_strategy_invalid_target(self, mock_evaluate_position):
+
+        with self.assertRaises(ValueError):
+            evaluate_strategy(
+                symbol="SPY",
+                signal="BUY",
+                previous_state="OUT",
+                previous_target_qty=-5,
+                capital=10000,
+                allocation=.95,
+                share_price=500
+            )
+
+        mock_evaluate_position.assert_not_called()
+
+    @patch("trading_engine.evaluate_position")
+    def test_evaluate_strategy_api_failure(self, mock_evaluate_position):
+
+        mock_evaluate_position.side_effect = APIError("API unavailable")
+
+        with self.assertRaises(APIError):
+            evaluate_strategy(
+                symbol="SPY",
+                signal="BUY",
+                previous_state="OUT",
+                previous_target_qty=0,
+                capital=10000,
+                allocation=.95,
+                share_price=500
+            )
+
+        mock_evaluate_position.assert_called_once_with("SPY", 19)
