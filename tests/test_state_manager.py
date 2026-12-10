@@ -95,4 +95,47 @@ class TestSaveStrategyState(unittest.TestCase):
 
             self.assertEqual(actual, expected)
 
+    def test_overwrite_exsisting_state_with_invalid(self):
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            file_path = Path(temp_dir) / "strategy_state.json"
+
+            save_strategy_state(
+                file_path=file_path,
+                symbol="SPY",
+                state="INVESTED",
+                target_qty=19
+            )
+
+            with self.assertRaises(ValueError):
+                save_strategy_state(
+                    file_path=file_path,
+                    symbol="SPY",
+                    state="INVALID",
+                    target_qty=0
+                )
+
+            with open(file_path, "r") as file:
+                actual = json.load(file)
+
+                expected = {
+                    "symbol": "SPY",
+                    "state": "INVESTED",
+                    "target_qty": 19
+                }
+
+            self.assertEqual(actual, expected)
+
+    def test_file_exception_propagates(self):
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            file_path = Path(temp_dir) / "missing_directory" / "strategy_state.json"
+
+            with self.assertRaises(FileNotFoundError):
+                save_strategy_state(
+                    file_path=file_path,
+                    symbol="SPY",
+                    state="INVESTED",
+                    target_qty=19
+                )
 
