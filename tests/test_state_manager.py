@@ -2,7 +2,7 @@ import unittest
 import tempfile
 import json
 from pathlib import Path
-from state_manager import save_strategy_state
+from state_manager import save_strategy_state, validate_strategy_state, load_strategy_state
 
 class TestSaveStrategyState(unittest.TestCase):
 
@@ -139,3 +139,94 @@ class TestSaveStrategyState(unittest.TestCase):
                     target_qty=19
                 )
 
+    def test_load_strategy_state_valid(self):
+
+        test_cases = [
+            ("SPY", "INVESTED", 19, "SPY"),
+            ("SPY", "INVESTED", 0, "SPY"),
+            ("SPY", "OUT", 0, "SPY"),
+            (" SPY ", "INVESTED", 19, "SPY")
+        ]
+        
+        #Unpack touple, call subtest, write temp file directory
+        for symbol, state, target_qty, expected_symbol in test_cases:
+            with self.subTest(symbol=symbol, state=state, target_qty=target_qty):
+                with tempfile.TemporaryDirectory() as temp_dir:
+                    file_path = Path(temp_dir) / "strategy_state.json"
+
+                    #Construct input dirctionary
+                    input_dict = {
+                        "symbol": symbol,
+                        "state": state,
+                        "target_qty": target_qty
+                    }
+                    
+                    #Write json to temp directiory
+                    with open(file_path, "w") as file:
+                        json.dump(input_dict, file)
+
+                    #call the Json just written
+                    actual = load_strategy_state(file_path)
+                    
+                    #Show what the dict returned from the function should look like
+                    expected = {
+                        "symbol": expected_symbol,
+                        "state": state,
+                        "target_qty": target_qty
+                    }
+
+                    #Compare what we got vs what we should get
+                    self.assertEqual(actual, expected)
+
+    def test_load_strategy_state_in_valid(self):
+
+        test_cases = [
+            ("", "INVESTED", 19),
+            ("    ", "INVESTED", 0),
+            (19, "OUT", 0),
+            (" SPY ", "INVALID", 19),
+            ("SPY", "INVESTED", -19),
+            ("SPY", "INVESTED", True),
+            ("SPY", "OUT", 19),
+            ("SPY", "INVESTED", 19.5)
+        ]
+
+        for symbol, state, target_qty in test_cases:
+            with self.subTest(symbol=symbol, state=state, target_qty=target_qty):
+                with tempfile.TemporaryDirectory() as temp_dir:
+                    file_path = Path(temp_dir) / "strategy_state.json"
+
+                    #Construct input dirctionary
+                    input_dict = {
+                        "symbol": symbol,
+                        "state": state,
+                        "target_qty": target_qty
+                    }
+                    
+                    #Write json to temp directiory
+                    with open(file_path, "w") as file:
+                        json.dump(input_dict, file)
+
+                    with self.assertRaises(ValueError):
+                        load_strategy_state(file_path)
+
+    def test_load_invalid_data_type(self):
+
+        test_cases = [
+            ["SPY", "INVESTED", 19],
+            None,
+            "SPY",
+            19,
+            True
+        ]
+
+        for input_data in test_cases:
+            with self.subTest(input_data=input_data):
+                with tempfile.TemporaryDirectory() as temp_dir:
+                    file_path = Path(temp_dir) / "strategy_state.json"
+
+                    with open(file_path, "w") as file:
+                        json.dump(input_data, file)
+
+                    with self.assertRaises(ValueError):
+                        load_strategy_state(file_path)
