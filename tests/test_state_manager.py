@@ -225,8 +225,48 @@ class TestSaveStrategyState(unittest.TestCase):
                 with tempfile.TemporaryDirectory() as temp_dir:
                     file_path = Path(temp_dir) / "strategy_state.json"
 
-                    with open(file_path, "w") as file:
+                    with open(file_path, "w", encoding="utf-8") as file:
                         json.dump(input_data, file)
 
                     with self.assertRaises(ValueError):
                         load_strategy_state(file_path)
+
+    def test_load_missing_keys(self):
+
+        test_cases = [
+            {"state": "INVESTED", "target_qty": 19},
+            {"symbol": "SPY", "target_qty": 19},
+            {"symbol": "SPY", "state": "INVESTED"},
+            {}
+        ]
+
+        for input_data in test_cases:
+            with self.subTest(input_data=input_data):
+                with tempfile.TemporaryDirectory() as temp_dir:
+                    file_path = Path(temp_dir) / "strategy_state.json"
+
+                    with open(file_path, "w", encoding="utf-8") as file:
+                        json.dump(input_data, file)
+
+                    with self.assertRaises(ValueError):
+                        load_strategy_state(file_path)
+ 
+    def test_load_missing_files(self):
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            file_path = Path(temp_dir) / "strategy_state.json"
+
+            with self.assertRaises(FileNotFoundError):
+                load_strategy_state(file_path)
+
+    def test_load_corrupted_files(self):
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            file_path = Path(temp_dir) / "strategy_state.json"
+
+            with open(file_path, "w", encoding="utf-8") as file:
+                file.write('{"symbol": "SPY", "state":')
+
+                with self.assertRaises(json.JSONDecodeError):
+                    load_strategy_state(file_path)
+
