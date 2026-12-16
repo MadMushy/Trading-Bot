@@ -17,26 +17,34 @@ def save_strategy_state(file_path, symbol, state, target_qty):
     #Create a path object from file_path to use Path methods on.
     file_path = Path(file_path)
 
-    #Create a named temptile to write to
-    with tempfile.NamedTemporaryFile(
-        mode="w",
-        dir=file_path.parent,
-        encoding="utf-8",
-        delete=False
-    ) as temp_file:
-        
-        #save temp_files parent directory as temp_path for later replacement
-        temp_path = temp_file.name
-        
-        #Write data to temp file, transfer buffered data from python to OS,
-        #request OS system synchronise the files data to persistent storage. 
-        json.dump(data, temp_file, indent=4)
-        temp_file.flush()
-        os.fsync(temp_file.fileno())
-    
-    #Replace file path fed into method with file_path of temp file.
-    os.replace(temp_path, file_path)
+    temp_path = None
 
+    try:
+        #Create a named temptile to write to
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            dir=file_path.parent,
+            encoding="utf-8",
+            delete=False
+        ) as temp_file:
+        
+            #Store the temporary files path for replacement and cleanup
+            temp_path = Path(temp_file.name)
+        
+            #Write data to temp file, transfer buffered data from python to OS,
+            #request OS system synchronise the files data to persistent storage. 
+            json.dump(data, temp_file, indent=4)
+            temp_file.flush()
+            os.fsync(temp_file.fileno())
+    
+        #Replace file path fed into method with file_path of temp file.
+        os.replace(temp_path, file_path)
+
+    #Executes no matter what happens in the try block.
+    finally:
+        if temp_path is not None:
+            #Deletes file from filesystem
+            temp_path.unlink(missing_ok=True)
 
 def load_strategy_state(file_path):
 
