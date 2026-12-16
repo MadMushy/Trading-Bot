@@ -267,6 +267,6 @@ class TestSaveStrategyState(unittest.TestCase):
             with open(file_path, "w", encoding="utf-8") as file:
                 file.write('{"symbol": "SPY", "state":')
 
-                with self.assertRaises(json.JSONDecodeError):
-                    load_strategy_state(file_path)
+            with self.assertRaises(json.JSONDecodeError):
+                load_strategy_state(file_path)
 
