@@ -2,6 +2,7 @@ import unittest
 import tempfile
 import json
 from pathlib import Path
+from unittest.mock import patch
 from state_manager import save_strategy_state, validate_strategy_state, load_strategy_state
 
 class TestSaveStrategyState(unittest.TestCase):
@@ -94,6 +95,7 @@ class TestSaveStrategyState(unittest.TestCase):
                 }
 
             self.assertEqual(actual, expected)
+            self.assertEqual(list(Path(temp_dir).iterdir()), [file_path])
 
     def test_overwrite_exsisting_state_with_invalid(self):
 
@@ -270,3 +272,44 @@ class TestSaveStrategyState(unittest.TestCase):
             with self.assertRaises(json.JSONDecodeError):
                 load_strategy_state(file_path)
 
+    def test_atomic_save_write_failure(self):
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            file_path = Path(temp_dir) / "strategy_state.json"
+
+            save_strategy_state(
+                file_path=file_path,
+                symbol="SPY",
+                state="INVESTED",
+                target_qty=19
+            )
+
+            #capture original data in json for comparison after simulated crash
+            original_data = file_path.read_bytes()
+            
+            #Helper function to simulate OS error
+            def failing_dump(data, file, **kwargs):
+                file.write('{"symbol":')
+                raise OSError("Simulated write failire")
+            
+            #Mock side effect for raising our OS error
+            with patch("state_manager.json.dump") as mock_dump:
+                mock_dump.side_effect = failing_dump
+                
+                #Attempts to update same Json but this will trigger the side effect instead
+                with self.assertRaises(OSError):
+                    save_strategy_state(
+                        file_path=file_path,
+                        symbol="SPY",
+                        state="OUT",
+                        target_qty=0
+                )
+
+            directory = Path(temp_dir)
+            actual_files = list(directory.iterdir())
+            expected_files = [file_path]
+
+            #verify orifinal Json file was not changed
+            self.assertEqual(file_path.read_bytes(), original_data)
+            #Verify temp file was deleated
+            self.assertEqual(actual_files, expected_files)
