@@ -313,3 +313,117 @@ class TestSaveStrategyState(unittest.TestCase):
             self.assertEqual(file_path.read_bytes(), original_data)
             #Verify temp file was deleated
             self.assertEqual(actual_files, expected_files)
+
+    def test_atomic_save_fsync_failure(self):
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            file_path = Path(temp_dir) / "strategy_state.json"
+
+            save_strategy_state(
+                file_path=file_path,
+                symbol="SPY",
+                state="INVESTED",
+                target_qty=19
+            )
+
+            #capture original data in json for comparison after simulated crash
+            original_data = file_path.read_bytes()
+
+            #Mock side effect for raising our OS error
+            with patch("state_manager.os.fsync") as mock_fsync:
+                mock_fsync.side_effect = OSError("Simulated synchronization failure")
+                
+                #Attempts to update same Json but this will trigger the side effect instead
+                with self.assertRaises(OSError):
+                    save_strategy_state(
+                        file_path=file_path,
+                        symbol="SPY",
+                        state="OUT",
+                        target_qty=0
+                )
+
+            directory = Path(temp_dir)
+            actual_files = list(directory.iterdir())
+            expected_files = [file_path]
+            
+            mock_fsync.assert_called_once()
+            #verify orifinal Json file was not changed
+            self.assertEqual(file_path.read_bytes(), original_data)
+            #Verify temp file was deleated
+            self.assertEqual(actual_files, expected_files)
+
+    def test_atomic_save_replace_failure(self):
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            file_path = Path(temp_dir) / "strategy_state.json"
+
+            save_strategy_state(
+                file_path=file_path,
+                symbol="SPY",
+                state="INVESTED",
+                target_qty=19
+            )
+
+            #capture original data in json for comparison after simulated crash
+            original_data = file_path.read_bytes()
+
+            #Mock side effect for raising our OS error
+            with patch("state_manager.os.replace") as mock_replace:
+                mock_replace.side_effect = OSError("Simulated replacement failure")
+                
+                #Attempts to update same Json but this will trigger the side effect instead
+                with self.assertRaises(OSError):
+                    save_strategy_state(
+                        file_path=file_path,
+                        symbol="SPY",
+                        state="OUT",
+                        target_qty=0
+                )
+
+            directory = Path(temp_dir)
+            actual_files = list(directory.iterdir())
+            expected_files = [file_path]
+            
+            mock_replace.assert_called_once()
+            #verify orifinal Json file was not changed
+            self.assertEqual(file_path.read_bytes(), original_data)
+            #Verify temp file was deleated
+            self.assertEqual(actual_files, expected_files)
+
+    def test_atomic_save_creation_failure(self):
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            file_path = Path(temp_dir) / "strategy_state.json"
+
+            save_strategy_state(
+                file_path=file_path,
+                symbol="SPY",
+                state="INVESTED",
+                target_qty=19
+            )
+
+            #capture original data in json for comparison after simulated crash
+            original_data = file_path.read_bytes()
+
+            #Mock side effect for raising our OS error
+            with patch("state_manager.tempfile.NamedTemporaryFile") as mock_temp_file:
+                mock_temp_file.side_effect = OSError("Simulated creation failure")
+                
+                #Attempts to update same Json but this will trigger the side effect instead
+                with self.assertRaisesRegex(OSError, "Simulated creation failure"):
+                    save_strategy_state(
+                        file_path=file_path,
+                        symbol="SPY",
+                        state="OUT",
+                        target_qty=0
+                )
+
+            directory = Path(temp_dir)
+            actual_files = list(directory.iterdir())
+            expected_files = [file_path]
+            
+            
+            mock_temp_file.assert_called_once()
+            #verify orifinal Json file was not changed
+            self.assertEqual(file_path.read_bytes(), original_data
+            self.assertEqual(actual_files, expected_files)

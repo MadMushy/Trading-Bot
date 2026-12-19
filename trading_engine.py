@@ -1,6 +1,7 @@
 from decimal import Decimal
 from portfolio import calculate_strategy_target
 from alpaca_client import evaluate_position
+from state_manager import load_strategy_state
 
 def evaluate_strategy(
     symbol,
@@ -40,3 +41,34 @@ def evaluate_strategy(
     }
 
     return new_dict
+
+def evaluate_persisted_strategy(
+    file_path,
+    symbol,
+    signal,
+    capital,
+    allocation,
+    share_price
+):
+    data = load_strategy_state(file_path)
+    saved_symbol = data["symbol"]
+    previous_state = data["state"]
+    previous_target_qty = data["target_qty"]
+
+    if symbol != saved_symbol:
+        raise ValueError("reqested symbol and saved symbol mismatch")
+
+    new_dict = evaluate_strategy(
+            saved_symbol,
+            signal,
+            previous_state,
+            previous_target_qty,
+            capital,
+            allocation,
+            share_price
+    )
+
+    return new_dict
+
+
+
